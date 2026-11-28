@@ -16,7 +16,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from .checkpoints import read_checkpoint, save_checkpoint
 from .data import DataSpec, load_paired_spectra
 from .losses import RegressionOrderingLoss
-from .model import SSRNet, SSRNetConfig
+from .model import SPARK, SPARKConfig
 from .utils import metrics, resolve_device, set_seed, write_json
 
 
@@ -49,7 +49,7 @@ class TrainConfig:
     max_folds: int = 0
     run_name: str = "spark"
     data_spec: DataSpec = field(default_factory=DataSpec)
-    model: SSRNetConfig = field(default_factory=SSRNetConfig)
+    model: SPARKConfig = field(default_factory=SPARKConfig)
 
     def validate(self):
         if self.batch_size < 2:
@@ -183,7 +183,7 @@ def train(config):
                        for index, batch, shuffle in ((ti, config.batch_size, True),
                                                     (vi, config.test_batch_size, False),
                                                     (ei, config.test_batch_size, False))]
-            model = SSRNet(model_config).to(device)
+            model = SPARK(model_config).to(device)
             parameter_count = sum(p.numel() for p in model.parameters())
             optimizer = torch.optim.AdamW(model.parameters(), lr=config.lr, weight_decay=config.weight_decay)
             scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(

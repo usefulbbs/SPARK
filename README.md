@@ -63,6 +63,15 @@ evaluation protocol.
 
 ## Code and tests
 
+```python
+from spark import SPARK, SPARKConfig
+
+model = SPARK(SPARKConfig())
+```
+
+With `return_features=True`, the model also returns interaction diagnostics
+under `nir_interaction` (NIR receives XRF) and `xrf_interaction` (XRF receives NIR).
+
 - `spark/model.py`: standalone model and model configuration.
 - `spark/data.py`, `spark/losses.py`: pairing, preprocessing, and objectives.
 - `spark/training.py`, `spark/checkpoints.py`: CV, training, and checkpoint IO.

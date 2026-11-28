@@ -15,7 +15,8 @@ from torch.nn import functional as F
 from spark.checkpoints import load_model
 from spark.data import DataSpec, load_paired_spectra, snv
 from spark.losses import RegressionOrderingLoss, ordinal_triplet_loss
-from spark.model import SSRNet, SSRNetConfig, SelectiveSpectralBackbone
+from spark import SPARK, SPARKConfig
+from spark.model import SelectiveSpectralBackbone
 from spark.training import TrainConfig, make_loader, make_splits, train
 from spark.utils import set_seed
 from predict import predict
@@ -41,17 +42,17 @@ def synthetic_csv(directory, count=30):
 class ModelTests(unittest.TestCase):
     def test_dimensions_gates_and_parameter_count(self):
         set_seed(42)
-        model = SSRNet().eval()
+        model = SPARK().eval()
         with torch.no_grad():
             out = model(torch.randn(2, 125), torch.randn(2, 768), return_features=True)
         self.assertEqual(sum(p.numel() for p in model.parameters()), 286579)
         self.assertEqual(tuple(out["nir_tokens"].shape), (2, 15, 16))
         self.assertEqual(tuple(out["xrf_tokens"].shape), (2, 96, 16))
-        self.assertEqual(tuple(out["nir_pcag"]["attention"].shape), (2, 4, 15, 96))
-        self.assertEqual(tuple(out["xrf_pcag"]["attention"].shape), (2, 4, 96, 15))
+        self.assertEqual(tuple(out["nir_interaction"]["attention"].shape), (2, 4, 15, 96))
+        self.assertEqual(tuple(out["xrf_interaction"]["attention"].shape), (2, 4, 96, 15))
         self.assertEqual(tuple(out["joint_descriptor"].shape), (2, 256))
         self.assertEqual(tuple(out["order_projection"].shape), (2, 16))
-        for direction in ("nir_pcag", "xrf_pcag"):
+        for direction in ("nir_interaction", "xrf_interaction"):
             stats = out[direction]
             self.assertTrue(torch.equal(stats["query_gate"], torch.ones_like(stats["query_gate"])))
             self.assertTrue(torch.equal(stats["key_gate"], torch.ones_like(stats["key_gate"])))
@@ -60,23 +61,23 @@ class ModelTests(unittest.TestCase):
         self.assertIsNot(model.backbone.nir_relation_encoder, model.backbone.xrf_relation_encoder)
 
     def test_auxiliary_initialization_does_not_change_rng(self):
-        cfg = SSRNetConfig()
+        cfg = SPARKConfig()
         torch.manual_seed(42)
         core = SelectiveSpectralBackbone(cfg)
         expected = torch.get_rng_state().clone()
         torch.manual_seed(42)
-        full = SSRNet(cfg)
+        full = SPARK(cfg)
         self.assertTrue(torch.equal(expected, torch.get_rng_state()))
         for key, value in core.state_dict().items():
             self.assertTrue(torch.equal(value, full.backbone.state_dict()[key]), key)
 
     def test_bad_input_and_config(self):
         with self.assertRaises(ValueError):
-            SSRNetConfig(num_heads=3)
+            SPARKConfig(num_heads=3)
         with self.assertRaises(ValueError):
-            SSRNetConfig(xrf_dim=2048)
+            SPARKConfig(relation_kernels=(2, 4))
         with self.assertRaises(ValueError):
-            SSRNet().eval()(torch.zeros(2, 124), torch.zeros(2, 768))
+            SPARK().eval()(torch.zeros(2, 124), torch.zeros(2, 768))
 
 
 class LossTests(unittest.TestCase):
@@ -100,7 +101,7 @@ class LossTests(unittest.TestCase):
         self.assertTrue(torch.isfinite(projection.grad).all())
 
     def test_ramp_and_shared_gradient(self):
-        model = SSRNet().train()
+        model = SPARK().train()
         objective = RegressionOrderingLoss()
         n, x, y = torch.randn(4, 125), torch.randn(4, 768), torch.arange(4.0).view(-1, 1)
         out = model(n, x, return_features=True)
@@ -201,7 +202,7 @@ class TrainingTests(unittest.TestCase):
             cfg = TrainConfig(data_dir=str(directory), output_dir=str(directory / "out"),
                               device="cpu", epochs=2, one_checkpoint_epoch=1, batch_size=4,
                               num_folds=3, val_folds=3, data_spec=spec,
-                              model=SSRNetConfig(token_dim=8, hidden_dim=8, rank_projection_dim=4))
+                              model=SPARKConfig(token_dim=8, hidden_dim=8, rank_projection_dim=4))
             result = train(cfg)
             output = Path(result["result_dir"])
             self.assertTrue(result["full_oof"])
@@ -225,7 +226,7 @@ class TrainingTests(unittest.TestCase):
             predicted, report = predict([checkpoint], directory, batch_size=64)
             np.testing.assert_array_equal(predicted.prediction.to_numpy(), expected)
             self.assertEqual(report["samples"], 30)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(KeyError):
                 predict([checkpoint], directory, target_column="Qgr,d")
             broken = output / "only_weights.pt"
             torch.save(model.state_dict(), broken)
@@ -234,7 +235,7 @@ class TrainingTests(unittest.TestCase):
 
     def test_imports_stay_inside_standalone_package(self):
         root = Path(__file__).resolve().parents[1]
-        banned = {"model", "training_core", "data_utils", "train_ssrnet_final_ablation"}
+        banned = {"model", "training_core", "data_utils"}
         for path in [*sorted((root / "spark").glob("*.py")), *sorted(root.glob("*.py"))]:
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Import):

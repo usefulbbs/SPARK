@@ -44,8 +44,6 @@ def load_paired_spectra(data_dir, spec=None, target_column="Qgr,ad"):
     frames, raw_counts, duplicate_counts = [], [], []
     for filename in (spec.nir_file, spec.xrf_file):
         path = directory / filename
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing input CSV: {path}. See data/README.md for the expected format.")
         frame = pd.read_csv(path, low_memory=False)
         raw_counts.append(len(frame))
         duplicates = int(frame.duplicated(spec.id_column).sum())

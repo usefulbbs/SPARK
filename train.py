@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from spark.data import DataSpec
-from spark.model import SSRNetConfig
+from spark import SPARKConfig
 from spark.training import TrainConfig, train
 
 
@@ -31,7 +31,7 @@ def parse_config(argv=None):
     path = args.config.expanduser().resolve()
     values = json.loads(path.read_text(encoding="utf-8"))
     values["data_spec"] = DataSpec(**values.get("data_spec", {}))
-    values["model"] = SSRNetConfig(**values.get("model", {}))
+    values["model"] = SPARKConfig(**values.get("model", {}))
     config = TrainConfig(**values)
     for item in fields(TrainConfig):
         value = getattr(args, item.name, None)
@@ -41,7 +41,7 @@ def parse_config(argv=None):
         value = Path(getattr(config, name)).expanduser()
         base = Path.cwd() if getattr(args, name) is not None else path.parent
         setattr(config, name, str((base / value).resolve()))
-    for group, cls in (("data_spec", DataSpec), ("model", SSRNetConfig)):
+    for group, cls in (("data_spec", DataSpec), ("model", SPARKConfig)):
         overrides = {item.name: getattr(args, item.name) for item in fields(cls)
                      if getattr(args, item.name, None) is not None}
         setattr(config, group, replace(getattr(config, group), **overrides))

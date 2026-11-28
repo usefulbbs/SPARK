@@ -1,4 +1,4 @@
 
-from .model import SSRNet, SSRNetConfig
+from .model import SPARK, SPARKConfig
 
-__all__ = ["SSRNet", "SSRNetConfig"]
+__all__ = ["SPARK", "SPARKConfig"]

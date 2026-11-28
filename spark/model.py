@@ -6,7 +6,7 @@ from torch.nn import functional as F
 
 
 @dataclass(frozen=True)
-class SSRNetConfig:
+class SPARKConfig:
     nir_dim: int = 125
     xrf_dim: int = 768
     token_dim: int = 64
@@ -76,7 +76,6 @@ class MultiscaleResidualBlock(nn.Module):
 
     def __init__(self, in_channels, out_channels):
         super().__init__()
-        # Keep registration and initialization order compatible with existing checkpoints.
         self.conv0 = nn.Conv1d(in_channels, out_channels, 3, padding=1)
         self.conv1 = nn.Conv1d(out_channels, out_channels, 3, padding=1)
         self.conv2 = nn.Conv1d(in_channels, out_channels, 5, padding=2)
@@ -85,7 +84,6 @@ class MultiscaleResidualBlock(nn.Module):
         self.conv5 = nn.Conv1d(out_channels, out_channels, 7, padding=3)
         self.conv6 = nn.Conv1d(in_channels, out_channels, 1)
         self.conv7 = nn.Conv1d(out_channels, out_channels, 1)
-        # The unused conv9/bn9 pair preserves checkpoint keys, parameter count, and initialization order.
         self.conv9 = nn.Conv1d(out_channels, out_channels, 3, padding=1)
         for index in (*range(8), 9):
             setattr(self, f"bn{index}", nn.BatchNorm1d(out_channels))
@@ -304,16 +302,16 @@ class SelectiveSpectralBackbone(nn.Module):
         return {"prediction": self.regressor(h), "joint_descriptor": h,
                 "nir_tokens": zn, "xrf_tokens": zx, "updated_nir_tokens": un,
                 "updated_xrf_tokens": ux, "nir_relation": un, "xrf_relation": ux,
-                "nir_descriptor": hn, "xrf_descriptor": hx, "nir_pcag": ns,
-                "xrf_pcag": xs, "nir_relation_stats": nr, "xrf_relation_stats": xr}
+                "nir_descriptor": hn, "xrf_descriptor": hx, "nir_interaction": ns,
+                "xrf_interaction": xs, "nir_relation_stats": nr, "xrf_relation_stats": xr}
 
 
-class SSRNet(nn.Module):
+class SPARK(nn.Module):
     """Full model with a training-only ordering projection."""
 
     def __init__(self, config=None):
         super().__init__()
-        self.config = config or SSRNetConfig()
+        self.config = config or SPARKConfig()
         self.backbone = SelectiveSpectralBackbone(self.config)
         # Initialize the ordering head without changing the random stream used for shuffling and dropout.
         with torch.random.fork_rng(devices=[]):

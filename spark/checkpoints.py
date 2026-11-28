@@ -4,7 +4,7 @@ from dataclasses import asdict
 
 import torch
 
-from .model import SSRNet, SSRNetConfig
+from .model import SPARK, SPARKConfig
 
 
 def save_checkpoint(path, model, target_mean, target_std, data_audit, target_column, fold, epoch, validation_loss):
@@ -22,6 +22,6 @@ def read_checkpoint(path, device="cpu"):
 
 def load_model(path, device="cpu"):
     checkpoint = read_checkpoint(path, device)
-    model = SSRNet(SSRNetConfig(**checkpoint["model_config"])).to(device)
+    model = SPARK(SPARKConfig(**checkpoint["model_config"])).to(device)
     model.load_state_dict(checkpoint["state_dict"], strict=True)
     return model.eval(), checkpoint
