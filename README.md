@@ -20,6 +20,20 @@ The shell wrapper `bash run_train.sh` runs the same entry point. Relative paths
 in the JSON configuration are resolved against the configuration file;
 relative CLI paths are resolved against the working directory.
 
+## Paper evaluation protocol
+
+The comparison and ablation results in Tables 1-5 summarize five runs of
+five-fold cross-validation, using data-partition seeds `42`, `456372`,
+`188971`, `959616`, and `853618`. For each partition, RMSE, MAE, and R-squared
+were computed from all 428 out-of-fold predictions. Each table reports the
+mean and sample standard deviation across the five partition-level scores,
+not across 25 individual folds.
+
+Table 6 instead uses a single site-disjoint holdout split.
+
+The default training command runs only the reference partition, with `42`
+used for partitioning.
+
 ## Reference configuration
 
 [config.json](config.json) contains the settings for the original

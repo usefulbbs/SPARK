@@ -71,8 +71,8 @@ class SpatialChannelSE(nn.Module):
         return self.cSE(x) + self.sSE(x)
 
 
-class MultiscaleResidualBlock(nn.Module):
-    """Sum four two-layer convolution branches with kernel sizes 1, 3, 5, and 7."""
+class MultiScaleConvolutionBlock(nn.Module):
+    """MSCB: sum four convolution branches (1, 3, 5, and 7) without a skip connection."""
 
     def __init__(self, in_channels, out_channels):
         super().__init__()
@@ -105,7 +105,7 @@ class SpectralEncoderStage(nn.Module):
     def __init__(self, in_channels, out_channels):
         super().__init__()
         self.input_norm = nn.BatchNorm1d(in_channels)
-        self.multikernel_residual = MultiscaleResidualBlock(in_channels, out_channels)
+        self.multikernel_residual = MultiScaleConvolutionBlock(in_channels, out_channels)
         self.downsample = nn.AvgPool1d(2)
 
     def forward(self, x):
@@ -214,7 +214,8 @@ class SelectiveCrossAttention(nn.Module):
                         "attention": attention, "attended": context, "context_gate": gate}
 
 
-class MultiScaleRelationBlock(nn.Module):
+class MultiScaleResidualBlock(nn.Module):
+    """MSRB: fuse multiscale depthwise convolutions with a residual connection."""
 
     def __init__(self, channels, dropout, kernels=(3, 5, 7)):
         super().__init__()
@@ -245,7 +246,7 @@ class RelationStreamEncoder(nn.Module):
         self.position_embedding = nn.Parameter(torch.zeros(1, max_tokens, hidden_dim))
         nn.init.trunc_normal_(self.position_embedding, std=0.02)
         self.local_blocks = nn.Sequential(
-            *[MultiScaleRelationBlock(hidden_dim, dropout, relation_kernels) for _ in range(relation_blocks)]
+            *[MultiScaleResidualBlock(hidden_dim, dropout, relation_kernels) for _ in range(relation_blocks)]
         )
         layer = nn.TransformerEncoderLayer(
             d_model=hidden_dim, nhead=num_heads, dim_feedforward=hidden_dim * 2,
